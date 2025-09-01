@@ -19,7 +19,7 @@ Se envian los parametros:
 
 El siguiente es un ejemplo de la url completa:
 
-/forecast?latituded=-34&longitude=-59&day=1&hour=17
+    /forecast?latituded=-34&longitude=-59&day=1&hour=17
 
 El hecho de que day y hour sean enteros es para determinar el indice de la consulta del usuario, el cual se calcula de la forma:
 
