@@ -3,6 +3,7 @@ package models
 type Data struct{
 	Time                      []string   `json:"time"`
 	Precipitation_probability []int      `json:"precipitation_probability"`
+	Precipitation             []float32  `json:"precipitation"`
 	Temperature               []float32  `json:"temperature_2m"`
 	Apparent_temperature      []float32  `json:"apparent_temperature"`
 	Cloud_cover               []int      `json:"cloud_cover"`
