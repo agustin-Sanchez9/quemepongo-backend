@@ -83,16 +83,18 @@ Por el momento la estructura de la respuesta es de la forma.
 
 ### Resumen de condiciones
 
-1. Protector solar   (uv_index > 5)
-2. Anteojos          (is_day = 1 ; cloud_cover < 20)
-3. Gorro             (is_day = 1 ; cloud_cover < 20)
-4. Paraguas          (precipitation_probability > 70 ; precipitation > 4.00)
-5. Campera		     (precipitation_probability > 70 ; temperature < 10 ; wind_speed > 20)
-6. Buzo              (temperature < 23)
-7. Remera Larga		 (temperature < 10)
-8. Remera Corta		 (temperature  10 > x > 30)
-9. Musculosa	     (temperature > 30)
-10. Pantalon Largo   (temperature < 27)
-11. Pantalon Corto   (temperature > 27)
-12. Calzado abierto  (temperature > 30 ; precipitation_probability < 20)
-13. Zapatillas		 (abierto = false)
+| Artículo | Condición Lógica |
+| :--- | :--- |
+| **Protector solar** | `uv_index > 5` |
+| **Anteojos** | `is_day = 1` AND `cloud_cover < 20` |
+| **Gorro** | `is_day = 1` AND `cloud_cover < 20` |
+| **Paraguas** | `precipitation_probability > 70` OR `precipitation > 4.00` |
+| **Campera** | `precipitation_probability > 70` OR `temperature < 10` OR `wind_speed > 20` |
+| **Buzo** | `temperature < 23` |
+| **Remera Larga** | `temperature < 10` |
+| **Remera Corta** | `10 < temperature < 30` |
+| **Musculosa** | `temperature > 30` |
+| **Pantalón Largo** | `temperature < 27` |
+| **Pantalón Corto** | `temperature > 27` |
+| **Calzado abierto** | `temperature > 30` AND `precipitation_probability < 20` |
+| **Zapatillas** | `else` (si no es calzado abierto) |
