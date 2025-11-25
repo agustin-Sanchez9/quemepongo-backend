@@ -48,7 +48,6 @@ func GetForecast(c *fiber.Ctx) error{
 	hoodie := 0
 	tshirt := 0
 	pants := 0
-	socks := 0
 	footwear := 0
 
 	/////////////////////////////////////// Determinacion de protector solar ///////////////////////////////////////////////////////////////
@@ -134,21 +133,8 @@ func GetForecast(c *fiber.Ctx) error{
 	}
 
 
-	/////////////////////////////////////// Determinacion de medias ///////////////////////////////////////////////////////////////
-	if footwear == 0{
-		socks = 0
-	} else {
-		if forecast.Hourly.Apparent_temperature[index] > 10{
-			socks = 1
-		} else {
-			socks = 2
-		}
-	}
 
-
-	 
-
-	
+	// Creacion de la respuesta con los valores calculados
 	response := models.Response{
 		Sunscreen: sunscreen,
 		Glasses: glasses,
@@ -158,7 +144,6 @@ func GetForecast(c *fiber.Ctx) error{
 		Hoodie: hoodie,
 		Tshirt: tshirt,
 		Pants: pants,
-		Socks: socks,
 		Footwear: footwear,
 	}
 

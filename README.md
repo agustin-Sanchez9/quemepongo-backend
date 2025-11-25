@@ -8,7 +8,7 @@ backend para la aplicación web QueMePongo. Aplicación que te recomendara como 
 3. Si lo desea puede ingresar márgenes horarios, para distintos días y obtener la respuesta especifica del caso ingresado.
 
 
-## Api
+## API
 Por el momento tan solo existe una request posible que es un GET a "/forecast"
 
 Se envian los parametros:
@@ -80,8 +80,19 @@ Por el momento la estructura de la respuesta es de la forma.
 	- Si la temperatura aparente es superior a 30 C se recomienda usar calzado abierto (ojotas, crocs, etc)
 	- En caso contrario se recomienda usar zapatillas
 
-### Determiancion de medias
-- Si el calzado recomendado es abierto (ojotas, crocs, etc), se recomienda no usar medias.
-- En caso contrario:
-	- Si la temperatura aparente es superior a 10 C se recomienda usar medias cortas.
-	- En caso contrario se recomienda usar medias largas.
+
+### Resumen de condiciones
+
+1. Protector solar   (uv_index > 5)
+2. Anteojos          (is_day = 1 ; cloud_cover < 20)
+3. Gorro             (is_day = 1 ; cloud_cover < 20)
+4. Paraguas          (precipitation_probability > 70 ; precipitation > 4.00)
+5. Campera		     (precipitation_probability > 70 ; temperature < 10 ; wind_speed > 20)
+6. Buzo              (temperature < 23)
+7. Remera Larga		 (temperature < 10)
+8. Remera Corta		 (temperature  10 > x > 30)
+9. Musculosa	     (temperature > 30)
+10. Pantalon Largo   (temperature < 27)
+11. Pantalon Corto   (temperature > 27)
+12. Calzado abierto  (temperature > 30 ; precipitation_probability < 20)
+13. Zapatillas		 (abierto = false)
