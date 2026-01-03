@@ -39,6 +39,12 @@ func GetForecast(c *fiber.Ctx) error{
 
 	index := 24*day + hour
 
+	response := CalculateClothing(forecast, index)
+
+	return c.JSON(response)
+}
+
+func CalculateClothing(forecast *models.Forecast, index int) models.Response {
 	// Inicializacion de variables 
 	sunscreen := 0 
 	glasses := 0
@@ -147,5 +153,5 @@ func GetForecast(c *fiber.Ctx) error{
 		Footwear: footwear,
 	}
 
-	return c.JSON(response)
+	return response
 }
