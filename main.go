@@ -10,8 +10,7 @@ func main() {
 
 	app := fiber.New()
 
-	// /home
-
+	// app.Get("/home", handlers.GetHome)
 	app.Get("/forecast", handlers.GetForecast)
 
 }
