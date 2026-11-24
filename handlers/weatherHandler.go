@@ -1,157 +1,87 @@
 package handlers
 
 import (
+	"errors"
 	"strconv"
+	"time"
 
-	"github.com/agustin-Sanchez9/quemepongo-backend/models"
 	"github.com/agustin-Sanchez9/quemepongo-backend/services"
 	"github.com/gofiber/fiber/v2"
 )
 
-
-func GetForecast(c *fiber.Ctx) error{
+func GetForecast(c *fiber.Ctx) error {
 	lat := c.Query("latitude")
 	lon := c.Query("longitude")
 	dayStr := c.Query("day")
 	hourStr := c.Query("hour")
 
-	if lat == "" || lon == "" || dayStr == "" || hourStr == "" {
-		return c.Status(400).JSON(fiber.Map{
-			"error": "latitude, longitude, day y hour son requeridos",
+	if lat == "" || lon == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "latitude y longitude son requeridos",
 		})
 	}
 
-	day, err := strconv.Atoi(dayStr)
-	if err != nil {
-		return c.Status(400).JSON(fiber.Map{"error": "day debe ser un entero"})
+	latVal, err := strconv.ParseFloat(lat, 64)
+	if err != nil || latVal < -90 || latVal > 90 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "latitude debe ser un numero valido entre -90 y 90",
+		})
 	}
 
-	hour, err := strconv.Atoi(hourStr)
-	if err != nil {
-		return c.Status(400).JSON(fiber.Map{"error": "hour debe ser un entero"})
+	lonVal, err := strconv.ParseFloat(lon, 64)
+	if err != nil || lonVal < -180 || lonVal > 180 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "longitude debe ser un numero valido entre -180 y 180",
+		})
+	}
+
+	var day int
+	if dayStr != "" {
+		day, err = strconv.Atoi(dayStr)
+		if err != nil || day < 0 || day > 6 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "day debe ser un entero entre 0 y 6",
+			})
+		}
+	}
+
+	var hour int
+	if hourStr != "" {
+		hour, err = strconv.Atoi(hourStr)
+		if err != nil || hour < 0 || hour > 23 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "hour debe ser un entero entre 0 y 23",
+			})
+		}
 	}
 
 	// Obtener pronostico desde open meteo
 	forecast, err := services.FetchForecast(lat, lon)
-	if err != nil{
-		return c.Status(500).JSON(fiber.Map{"error": "No se pudo obtener el pronostico",})
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "No se pudo obtener el pronostico",
+		})
+	}
+
+	// Si no se especifico hour, usar la hora actual en la zona horaria de la ubicacion consultada
+	if hourStr == "" {
+		localNow := time.Now().UTC().Add(time.Duration(forecast.UtcOffsetSeconds) * time.Second)
+		hour = localNow.Hour()
 	}
 
 	index := 24*day + hour
 
-	response := CalculateClothing(forecast, index)
+	response, err := services.CalculateClothing(forecast, index)
+	if err != nil {
+		if errors.Is(err, services.ErrIndexOutOfBounds) {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "El dia y hora solicitados estan fuera del rango del pronostico",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "No se pudo calcular la recomendacion de vestimenta",
+		})
+	}
 
 	return c.JSON(response)
-}
-
-func CalculateClothing(forecast *models.Forecast, index int) models.Response {
-	// Inicializacion de variables 
-	sunscreen := 0 
-	glasses := 0
-	umbrella := 0 
-	hat := 0
-	jacket := 0
-	hoodie := 0
-	tshirt := 0
-	pants := 0
-	footwear := 0
-
-	/////////////////////////////////////// Determinacion de protector solar ///////////////////////////////////////////////////////////////
-	// si uv_index entre 5 y 8 recomendar protector si se estara mas de 60min al sol
-	if forecast.Hourly.Uv_index[index] >= 5 && forecast.Hourly.Uv_index[index] < 9{
-		sunscreen = 1
-	}
-	// si uv_index entre 9 y 13 recomendar protector si se estara mas de 30min al sol
-	if forecast.Hourly.Uv_index[index] >= 9 && forecast.Hourly.Uv_index[index] < 14{
-		sunscreen = 2
-	}
-	// si uv_index mas de 14 recomendar protector si se estara mas de 10min al sol
-	if forecast.Hourly.Uv_index[index] >= 14{
-		sunscreen = 3
-	}
-
-	/////////////////////////////////////// Determinacion de anteojos y gorro  ///////////////////////////////////////////////////////////////
-	// si esta nublado en menos de un 20% y es de dia recomendar
-	if forecast.Hourly.Cloud_cover[index] <= 20 && forecast.Hourly.Is_day[index] == 1{
-		glasses = 1
-		hat = 1
-	}
-
-	/////////////////////////////////////// Determiancion de paraguas y campera ///////////////////////////////////////////////////////////////
-	// Si prob lluvia superior a 70% se considera suficiente para recomendar paraguas y campera
-	if forecast.Hourly.Precipitation_probability[index] >= 70 && forecast.Hourly.Precipitation[index] > 4{
-		umbrella = 1
-		if forecast.Hourly.Apparent_temperature[index] <= 20{
-			jacket = 1
-		}
-	}
-	if forecast.Hourly.Apparent_temperature[index] <= 10{
-		jacket = 1
-	}
-	if forecast.Hourly.Wind_speed[index] > 20 && forecast.Hourly.Apparent_temperature[index] <= 20 {
-		jacket = 1
-	}
-	
-
-	/////////////////////////////////////// Determinacion de buzo ///////////////////////////////////////////////////////////////
-	// Menos de 23 grados recomendar
-	if forecast.Hourly.Apparent_temperature[index] <= 23{
-		hoodie = 1
-	}
-	if forecast.Hourly.Wind_speed[index] > 20 && forecast.Hourly.Apparent_temperature[index] <= 25{
-		hoodie = 1
-	}
-
-
-	/////////////////////////////////////// Determinacion de remera ///////////////////////////////////////////////////////////////
-	// Mas de 30 grados musculosa
-	if forecast.Hourly.Apparent_temperature[index] >= 30{
-		tshirt = 0
-	}
-	// Entre 15 y 30 grados remera corta
-	if forecast.Hourly.Apparent_temperature[index] >= 10 && forecast.Hourly.Apparent_temperature[index] < 30{
-		tshirt = 1
-	}
-	// Menos de 15 grados remera larga
-	if forecast.Hourly.Apparent_temperature[index] < 10{
-		tshirt = 2
-	}
-
-
-	/////////////////////////////////////// Determinacion de pantalones ///////////////////////////////////////////////////////////////
-	// Mas de 25 grados recomendar pantalon corto, de lo contrario recomendar largo
-	if forecast.Hourly.Apparent_temperature[index] >= 25{
-		pants = 0
-	} else {
-		pants = 1
-	}
-
-	
-	/////////////////////////////////////// Determinacion de calzado ///////////////////////////////////////////////////////////////
-	if forecast.Hourly.Precipitation[index] > 7{
-		footwear = 2
-	} else {
-		if forecast.Hourly.Apparent_temperature[index] > 30{
-			footwear = 0
-		} else {
-			footwear = 1
-		}
-	}
-
-
-
-	// Creacion de la respuesta con los valores calculados
-	response := models.Response{
-		Sunscreen: sunscreen,
-		Glasses: glasses,
-		Umbrella: umbrella,
-		Hat: hat,
-		Jacket: jacket, 
-		Hoodie: hoodie,
-		Tshirt: tshirt,
-		Pants: pants,
-		Footwear: footwear,
-	}
-
-	return response
 }

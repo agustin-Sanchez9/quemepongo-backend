@@ -16,8 +16,19 @@ func CalculateClothing(forecast *models.Forecast, index int) (models.Response, e
 		return models.Response{}, errors.New("forecast is nil")
 	}
 
-	if index < 0 || index >= len(forecast.Hourly.Time) {
-		return models.Response{}, fmt.Errorf("%w: index=%d, data length=%d", ErrIndexOutOfBounds, index, len(forecast.Hourly.Time))
+	dataLen := len(forecast.Hourly.Time)
+	if index < 0 || index >= dataLen {
+		return models.Response{}, fmt.Errorf("%w: index=%d, data length=%d", ErrIndexOutOfBounds, index, dataLen)
+	}
+
+	if len(forecast.Hourly.UvIndex) <= index ||
+		len(forecast.Hourly.CloudCover) <= index ||
+		len(forecast.Hourly.IsDay) <= index ||
+		len(forecast.Hourly.PrecipitationProbability) <= index ||
+		len(forecast.Hourly.Precipitation) <= index ||
+		len(forecast.Hourly.ApparentTemperature) <= index ||
+		len(forecast.Hourly.WindSpeed) <= index {
+		return models.Response{}, fmt.Errorf("%w: incomplete hourly forecast slices at index=%d", ErrIndexOutOfBounds, index)
 	}
 
 	// Inicializacion de variables
@@ -31,77 +42,93 @@ func CalculateClothing(forecast *models.Forecast, index int) (models.Response, e
 	pants := 0
 	footwear := 0
 
+	uv := forecast.Hourly.UvIndex[index]
+	cloudCover := forecast.Hourly.CloudCover[index]
+	isDay := forecast.Hourly.IsDay[index]
+	precipProb := forecast.Hourly.PrecipitationProbability[index]
+	precip := forecast.Hourly.Precipitation[index]
+	temp := forecast.Hourly.ApparentTemperature[index]
+	wind := forecast.Hourly.WindSpeed[index]
+
 	/////////////////////////////////////// Determinacion de protector solar ///////////////////////////////////////////////////////////////
-	// uv_index > 5
-	if forecast.Hourly.Uv_index[index] > 5 && forecast.Hourly.Uv_index[index] < 9 {
+	// si uv_index entre 5 y 8 recomendar protector si se estara mas de 60min al sol
+	if uv >= 5 && uv < 9 {
 		sunscreen = 1
-	}
-	if forecast.Hourly.Uv_index[index] >= 9 && forecast.Hourly.Uv_index[index] < 14 {
+	} else if uv >= 9 && uv < 14 {
+		// si uv_index entre 9 y 13 recomendar protector si se estara mas de 30min al sol
 		sunscreen = 2
-	}
-	if forecast.Hourly.Uv_index[index] >= 14 {
+	} else if uv >= 14 {
+		// si uv_index 14 o mas recomendar protector si se estara mas de 10min al sol
 		sunscreen = 3
 	}
 
-	/////////////////////////////////////// Determinacion de anteojos y gorro  ///////////////////////////////////////////////////////////////
-	// is_day = 1 AND cloud_cover < 20
-	if forecast.Hourly.Cloud_cover[index] < 20 && forecast.Hourly.Is_day[index] == 1 {
+	/////////////////////////////////////// Determinacion de anteojos y gorro ///////////////////////////////////////////////////////////////
+	// si esta nublado en 20% o menos y es de dia recomendar
+	if cloudCover <= 20 && isDay == 1 {
 		glasses = 1
 		hat = 1
 	}
 
 	/////////////////////////////////////// Determinacion de paraguas y campera ///////////////////////////////////////////////////////////////
-	// Paraguas: precipitation_probability > 70 AND precipitation > 4.00
-	if forecast.Hourly.Precipitation_probability[index] > 70 && forecast.Hourly.Precipitation[index] > 4 {
+	// Si prob lluvia >= 70% y precipitacion > 4mm recomendar paraguas (y campera si temp <= 20)
+	if precipProb >= 70 && precip > 4 {
 		umbrella = 1
+		if temp <= 20 {
+			jacket = 1
+		}
 	}
-	// Campera: precipitation_probability > 70 OR temperature < 10 OR wind_speed > 20
-	if forecast.Hourly.Precipitation_probability[index] > 70 || forecast.Hourly.Apparent_temperature[index] < 10 || forecast.Hourly.Wind_speed[index] > 20 {
+	if temp <= 10 {
+		jacket = 1
+	}
+	if wind > 20 && temp <= 20 {
 		jacket = 1
 	}
 
 	/////////////////////////////////////// Determinacion de buzo ///////////////////////////////////////////////////////////////
-	// temperature < 23
-	if forecast.Hourly.Apparent_temperature[index] < 23 {
+	// 23 grados o menos, o viento > 20 km/h con 25 grados o menos
+	if temp <= 23 || (wind > 20 && temp <= 25) {
 		hoodie = 1
 	}
 
 	/////////////////////////////////////// Determinacion de remera ///////////////////////////////////////////////////////////////
-	// temperature > 30 (musculosa)
-	if forecast.Hourly.Apparent_temperature[index] > 30 {
+	// 30 grados o mas: musculosa (0)
+	// Entre 10 y 30 grados: remera corta (1)
+	// Menos de 10 grados: remera larga (2)
+	if temp >= 30 {
 		tshirt = 0
-	}
-	// 10 < temperature < 30 (remera corta)
-	if forecast.Hourly.Apparent_temperature[index] > 10 && forecast.Hourly.Apparent_temperature[index] < 30 {
+	} else if temp >= 10 {
 		tshirt = 1
-	}
-	// temperature < 10 (remera larga)
-	if forecast.Hourly.Apparent_temperature[index] < 10 {
+	} else {
 		tshirt = 2
 	}
 
 	/////////////////////////////////////// Determinacion de pantalones ///////////////////////////////////////////////////////////////
-	// temperature > 27 (corto), temperature <= 27 (largo)
-	if forecast.Hourly.Apparent_temperature[index] > 27 {
+	// 25 grados o mas recomendar pantalon corto (0), de lo contrario recomendar largo (1)
+	if temp >= 25 {
 		pants = 0
 	} else {
 		pants = 1
 	}
 
 	/////////////////////////////////////// Determinacion de calzado ///////////////////////////////////////////////////////////////
-	// precipitation > 7 (botas)
-	if forecast.Hourly.Precipitation[index] > 7 {
+	// Precipitacion > 7mm: botas (2)
+	// Temp > 30 y baja prob de lluvia (< 20%): calzado abierto (0)
+	// Caso contrario: zapatillas (1)
+	if precip > 7 {
 		footwear = 2
+	} else if temp > 30 && precipProb < 20 {
+		footwear = 0
 	} else {
-		// temperature > 30 AND precipitation_probability < 20 (calzado abierto)
-		if forecast.Hourly.Apparent_temperature[index] > 30 && forecast.Hourly.Precipitation_probability[index] < 20 {
-			footwear = 0
-		} else {
-			footwear = 1
-		}
+		footwear = 1
 	}
 
-	// Creacion de la respuesta con los valores calculados
+	var actualTemp float32
+	if len(forecast.Hourly.Temperature) > index {
+		actualTemp = forecast.Hourly.Temperature[index]
+	} else {
+		actualTemp = temp
+	}
+
 	response := models.Response{
 		Sunscreen: sunscreen,
 		Glasses:   glasses,
@@ -112,6 +139,17 @@ func CalculateClothing(forecast *models.Forecast, index int) (models.Response, e
 		Tshirt:    tshirt,
 		Pants:     pants,
 		Footwear:  footwear,
+		WeatherSummary: models.WeatherSummary{
+			Time:                     forecast.Hourly.Time[index],
+			Temperature:              actualTemp,
+			ApparentTemperature:      temp,
+			PrecipitationProbability: precipProb,
+			Precipitation:            precip,
+			WindSpeed:                wind,
+			CloudCover:               cloudCover,
+			UvIndex:                  uv,
+			IsDay:                    isDay,
+		},
 	}
 
 	return response, nil
