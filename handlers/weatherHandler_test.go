@@ -15,7 +15,6 @@ func setupTestApp() *fiber.App {
 	app.Get("/health", HealthCheck)
 	app.Get("/forecast", GetForecast)
 	app.Get("/locations", GetLocations)
-	app.Get("/locations/reverse", GetReverseLocation)
 	return app
 }
 
