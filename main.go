@@ -21,8 +21,7 @@ func main() {
 	app.Use(cors.New())
 
 	app.Get("/health", handlers.HealthCheck)
-	app.Get("/forecast", handlers.GetForecast)
-	app.Get("/locations", handlers.GetLocations)
+	app.Post("/recommendation", handlers.GetRecommendation)
 
 	port := os.Getenv("PORT")
 	if port == "" {

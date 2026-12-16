@@ -3,71 +3,56 @@
 Backend para la aplicación web **QueMePongo**, un servicio que recomienda cómo vestirte en función del pronóstico del clima para una ubicación y horario determinados.
 
 ## Flujo de funcionamiento
-1. El usuario busca una ciudad o localidad mediante `GET /locations?q=...` y selecciona una opción de la lista sugerida (o utiliza sus coordenadas actuales).
-2. Por defecto, si solo se envían las coordenadas (`latitude` y `longitude`) a `GET /forecast`, se devuelve la recomendación de vestimenta en base al **clima actual** en la zona horaria de esa ubicación.
-3. Opcionalmente, el usuario puede especificar `day` (`0` a `6`) y `hour` (`0` a `23`) para consultar la recomendación de un día y hora específicos.
+1. El frontend busca la ubicación y obtiene el pronóstico **directamente desde Open-Meteo** (desde el navegador del usuario). Así cada usuario consume su propio cupo de Open-Meteo, que limita por IP, y el backend no depende de la IP compartida de su hosting.
+2. El frontend elige la hora a consultar y envía los datos del clima de esa hora a `POST /recommendation`.
+3. El backend aplica las reglas de vestimenta y devuelve la recomendación. El backend **no realiza llamadas a servicios externos**.
 
 ---
 
 ## Tecnologías
 - **Lenguaje:** Go `1.24`
 - **Framework HTTP:** [Fiber v2](https://docs.gofiber.io/)
-- **Proveedor Meteorológico y Geocoding:** [Open-Meteo API](https://open-meteo.com/)
+- **Datos meteorológicos:** [Open-Meteo API](https://open-meteo.com/) (consumida por el frontend)
 
 ---
 
 ## Endpoints de la API
 
-### 1. Buscar ubicaciones (`GET /locations`)
-Permite buscar ciudades o localidades por nombre para obtener su latitud y longitud.
+### 1. Obtener recomendación de vestimenta (`POST /recommendation`)
+Calcula las prendas recomendadas a partir del clima de una hora puntual.
 
-**Parámetros de Query:**
-- `q` (requerido): Texto a buscar (mínimo 2 caracteres).
+**Cuerpo (JSON), todos los campos son requeridos:**
 
-**Ejemplo de request:**
-```http
-GET /locations?q=Mar%20del
-```
+| Campo | Tipo | Rango | Campo de Open-Meteo (`hourly`) |
+| :--- | :--- | :--- | :--- |
+| `time` | string | ej. `2026-11-25T17:00` | `time` |
+| `temperature` | number | `-100` a `70` | `temperature_2m` |
+| `apparent_temperature` | number | `-100` a `80` | `apparent_temperature` |
+| `precipitation_probability` | int | `0` a `100` | `precipitation_probability` |
+| `precipitation` | number | `0` a `1000` | `precipitation` |
+| `wind_speed` | number | `0` a `500` | `wind_speed_10m` |
+| `cloud_cover` | int | `0` a `100` | `cloud_cover` |
+| `uv_index` | number | `0` a `30` | `uv_index` |
+| `is_day` | int | `0` o `1` | `is_day` |
 
-**Ejemplo de respuesta (`200 OK`):**
-```json
-[
-  {
-    "name": "Mar del Plata",
-    "admin1": "Buenos Aires",
-    "country": "Argentina",
-    "latitude": -38.00042,
-    "longitude": -57.5562
-  },
-  {
-    "name": "Mar del Tuyú",
-    "admin1": "Buenos Aires",
-    "country": "Argentina",
-    "latitude": -36.57863,
-    "longitude": -56.68928
-  }
-]
-```
-
----
-
-### 2. Obtener recomendación de vestimenta (`GET /forecast`)
-Calcula las prendas recomendadas y devuelve un resumen meteorológico para la ubicación y hora indicadas.
-
-**Parámetros de Query:**
-- `latitude` (requerido): Latitud entre `-90` y `90`.
-- `longitude` (requerido): Longitud entre `-180` y `180`.
-- `day` (opcional): Día relativo a consultar (`0` = hoy, `1` = mañana, ..., hasta `6`). Por defecto es `0`.
-- `hour` (opcional): Hora del día (`0` a `23`). Por defecto toma la hora actual en la zona horaria de la ubicación consultada.
-
-El índice horario sobre los datos del pronóstico se calcula como:
-```text
-index = 24 * day + hour
-```
+Si falta un campo, tiene un tipo incorrecto o está fuera de rango, responde `400` con `{"error": "..."}`.
 
 **Ejemplo de request:**
 ```http
-GET /forecast?latitude=-34.6037&longitude=-58.3816&day=1&hour=17
+POST /recommendation
+Content-Type: application/json
+
+{
+  "time": "2026-11-25T17:00",
+  "temperature": 31.0,
+  "apparent_temperature": 32.0,
+  "precipitation_probability": 0,
+  "precipitation": 0.0,
+  "wind_speed": 10.0,
+  "cloud_cover": 10,
+  "uv_index": 10.0,
+  "is_day": 1
+}
 ```
 
 **Estructura de la respuesta (`200 OK`):**
@@ -114,7 +99,7 @@ type Response struct {
 
 ---
 
-### 3. Estado del servicio (`GET /health`)
+### 2. Estado del servicio (`GET /health`)
 Verifica que el servidor esté activo.
 
 **Respuesta (`200 OK`):**

@@ -1,36 +1,11 @@
 package services
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/agustin-Sanchez9/quemepongo-backend/models"
 )
 
-// ErrIndexOutOfBounds is returned when the calculated index is outside the forecast data range.
-var ErrIndexOutOfBounds = errors.New("index out of bounds for forecast data")
-
-// CalculateClothing determines clothing recommendations based on forecast data at a given index.
-func CalculateClothing(forecast *models.Forecast, index int) (models.Response, error) {
-	if forecast == nil {
-		return models.Response{}, errors.New("forecast is nil")
-	}
-
-	dataLen := len(forecast.Hourly.Time)
-	if index < 0 || index >= dataLen {
-		return models.Response{}, fmt.Errorf("%w: index=%d, data length=%d", ErrIndexOutOfBounds, index, dataLen)
-	}
-
-	if len(forecast.Hourly.UvIndex) <= index ||
-		len(forecast.Hourly.CloudCover) <= index ||
-		len(forecast.Hourly.IsDay) <= index ||
-		len(forecast.Hourly.PrecipitationProbability) <= index ||
-		len(forecast.Hourly.Precipitation) <= index ||
-		len(forecast.Hourly.ApparentTemperature) <= index ||
-		len(forecast.Hourly.WindSpeed) <= index {
-		return models.Response{}, fmt.Errorf("%w: incomplete hourly forecast slices at index=%d", ErrIndexOutOfBounds, index)
-	}
-
+// CalculateClothing determines clothing recommendations from the weather of a single hour.
+func CalculateClothing(weather models.WeatherSummary) models.Response {
 	// Inicializacion de variables
 	sunscreen := 0
 	glasses := 0
@@ -42,13 +17,13 @@ func CalculateClothing(forecast *models.Forecast, index int) (models.Response, e
 	pants := 0
 	footwear := 0
 
-	uv := forecast.Hourly.UvIndex[index]
-	cloudCover := forecast.Hourly.CloudCover[index]
-	isDay := forecast.Hourly.IsDay[index]
-	precipProb := forecast.Hourly.PrecipitationProbability[index]
-	precip := forecast.Hourly.Precipitation[index]
-	temp := forecast.Hourly.ApparentTemperature[index]
-	wind := forecast.Hourly.WindSpeed[index]
+	uv := weather.UvIndex
+	cloudCover := weather.CloudCover
+	isDay := weather.IsDay
+	precipProb := weather.PrecipitationProbability
+	precip := weather.Precipitation
+	temp := weather.ApparentTemperature
+	wind := weather.WindSpeed
 
 	/////////////////////////////////////// Determinacion de protector solar ///////////////////////////////////////////////////////////////
 	// si uv_index entre 5 y 8 recomendar protector si se estara mas de 60min al sol
@@ -122,35 +97,16 @@ func CalculateClothing(forecast *models.Forecast, index int) (models.Response, e
 		footwear = 1
 	}
 
-	var actualTemp float32
-	if len(forecast.Hourly.Temperature) > index {
-		actualTemp = forecast.Hourly.Temperature[index]
-	} else {
-		actualTemp = temp
+	return models.Response{
+		Sunscreen:      sunscreen,
+		Glasses:        glasses,
+		Umbrella:       umbrella,
+		Hat:            hat,
+		Jacket:         jacket,
+		Hoodie:         hoodie,
+		Tshirt:         tshirt,
+		Pants:          pants,
+		Footwear:       footwear,
+		WeatherSummary: weather,
 	}
-
-	response := models.Response{
-		Sunscreen: sunscreen,
-		Glasses:   glasses,
-		Umbrella:  umbrella,
-		Hat:       hat,
-		Jacket:    jacket,
-		Hoodie:    hoodie,
-		Tshirt:    tshirt,
-		Pants:     pants,
-		Footwear:  footwear,
-		WeatherSummary: models.WeatherSummary{
-			Time:                     forecast.Hourly.Time[index],
-			Temperature:              actualTemp,
-			ApparentTemperature:      temp,
-			PrecipitationProbability: precipProb,
-			Precipitation:            precip,
-			WindSpeed:                wind,
-			CloudCover:               cloudCover,
-			UvIndex:                  uv,
-			IsDay:                    isDay,
-		},
-	}
-
-	return response, nil
 }
